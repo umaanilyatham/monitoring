@@ -21,11 +21,41 @@ pipeline {
                 sh 'docker images flask-monitoring:v1'
             }
         }
+
+        // CD IMPLEMENTATION STARTS HERE
+
+        stage('Stop Old Container') {
+            steps {
+                sh 'docker rm -f flask-monitoring || true'
+            }
+        }
+
+        stage('Deploy Flask Container') {
+            steps {
+                sh 'docker run -d --name flask-monitoring --restart unless-stopped -p 5001:5000 flask-monitoring:v1'
+            }
+        }
+
+        stage('Verify Application Health') {
+            steps {
+                sh '''
+                    for i in $(seq 1 10); do
+                        if curl -fsS http://localhost:5001/health; then
+                            echo "Flask application is healthy!"
+                            exit 0
+                        fi
+                        sleep 3
+                    done
+                    echo "Health check failed!"
+                    exit 1
+                '''
+            }
+        }
     }
 
     post {
         success {
-            echo 'Pipeline completed successfully!'
+            echo 'CI/CD Pipeline completed successfully!'
         }
         failure {
             echo 'Pipeline failed. Check the console output.'
